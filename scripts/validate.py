@@ -90,13 +90,13 @@ if hooks_path.exists():
                 any(any("inject_harness.cjs" in a for a in h.get("args", [])) for h in start_hooks),
             )
             # Hook output is capped at 10,000 characters; the injector adds a
-            # header of about 500. Over the cap, Claude Code replaces the text
+            # header and checklist reminder of up to about 700. Over the cap, Claude Code replaces the text
             # with a 2,000-character preview and tells Claude nothing more.
             size = len(harness.read_text(encoding="utf-8"))
             check(
                 f"CLAUDE.md fits the 10,000-character hook cap with room for the header ({size} chars)",
-                size <= 9_400,
-                f"{size} > 9400; trim CLAUDE.md or move rules into an on-demand file",
+                size <= 9_200,
+                f"{size} > 9200; trim CLAUDE.md or move rules into an on-demand file",
             )
 
         # PowerShell is a separate tool and the default shell on Windows. A

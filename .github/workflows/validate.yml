@@ -19,6 +19,9 @@ jobs:
       - name: Structural checks
         run: python scripts/validate.py
 
+      - name: Feedback hook cases
+        run: python scripts/test_feedback_hook.py
+
       - name: Marketplace resolves from a clean clone
         # scripts/validate.py reads the working tree. This step proves the same
         # manifests parse the way Claude Code reads them when it clones the

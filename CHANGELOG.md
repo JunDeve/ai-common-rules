@@ -14,6 +14,17 @@ rules, pre-`plugin.json`) is not itemized.
 > for tagged versions; see [README.md](README.md#updating-on-demand). Tag
 > each release with `claude plugin tag` to close this gap.
 
+## [2.8.0] - 2026-12-30 (untagged)
+### Added
+- **Done criteria** (`CLAUDE.md`): name what "done" means and how it is checked before starting; claim it only with a capture, measurement or test result; list what was not checked. "Repeat until it works" is explicitly not applied to deleting, paying, publishing or sending.
+- **Self-review** (`CLAUDE.md`): look at visible work before showing it, at most three fix-and-look rounds, and say so when there is no way to look.
+- **`QA_CHECKLIST.md` per project**: each complaint becomes a checkable line with a date, in the project rather than in the plugin cache, so updates don't erase it. The `SessionStart` hook points to the file when it exists. Two dates on an item mean switching method.
+- `scripts/test_feedback_hook.py`, run by CI: phrasings the hook must catch, and lookalikes ("분기별로", "적어줘", "시작") it must not.
+### Changed
+- The feedback hook sorts complaints into direction, quality, amount and defect and gives a different instruction for each. It used to match only words like "틀렸어"; replayed over 260 messages from one long project it matched 0, and now matches 44, a few of them neutral sentences.
+- `PATTERNS.md` is now only for Claude's own recurring habits. Feedback on results goes to the project's checklist.
+- Harness rules v4.3; the Delta Report gains a line for evidence and for what was not checked. The `CLAUDE.md` size limit in `validate.py` is 9,200 characters, leaving room for the checklist reminder.
+
 ## [2.7.1] - 2026-10-19 (untagged)
 ### Fixed
 - **Re-running the installer did not update anything.** An already-registered marketplace is left as it is and `claude plugin install` reuses the cached copy, so `install.bat` / `install.ps1` / `install.sh` could report success while the machine stayed on an old version. They now refresh the marketplaces and run `claude plugin update` for `ai-common-rules`, its dependency and (unless skipped) Superpowers. "Already at the latest" is treated as a normal result. Running the script again is now the one-step update.

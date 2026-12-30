@@ -1,5 +1,5 @@
 {
-  "description": "PreToolUse: blocks destructive or secret-exposing commands before they run, backing CLAUDE.md ## SECURITY (see README.md#security-hooks). Covers Read, Bash and PowerShell. Each rule is a bare `exit 2` entry (denies with no dependencies) plus a node entry that only explains the block. SessionStart: injects CLAUDE.md, because Claude Code does not load a plugin's root CLAUDE.md. UserPromptSubmit: on negative feedback, nudges Claude to update PATTERNS.md instead of relying on it remembering to (see PATTERNS.md and CLAUDE.md GC TRIGGERS).",
+  "description": "PreToolUse: blocks destructive or secret-exposing commands before they run, backing CLAUDE.md ## SECURITY (see README.md#security-hooks). Covers Read, Bash and PowerShell. Each rule is a bare `exit 2` entry (denies with no dependencies) plus a node entry that only explains the block. SessionStart: injects CLAUDE.md, because Claude Code does not load a plugin's root CLAUDE.md. UserPromptSubmit: sorts a complaint into direction, quality, amount or defect, says how to act on it, and has it recorded in the project's QA_CHECKLIST.md (see CLAUDE.md FEEDBACK LOOP).",
   "hooks": {
     "PreToolUse": [
       {

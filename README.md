@@ -19,7 +19,7 @@ Full walkthrough: [Installation](#installation).
 
 | Component | Name | Type | Role |
 |---|---|---|---|
-| **Harness** | `CLAUDE.md` | Rules injected at session start by a hook | Controls how Claude behaves in every session — response identifiers, security guardrails, approval workflow, token compression, anti-pattern tracking |
+| **Harness** | `CLAUDE.md` | Rules injected at session start by a hook | Controls how Claude behaves in every session — response identifiers, security guardrails, approval workflow, token compression, feedback loop |
 | **Skill** | `/grill-me` | On-demand slash command | Stress-tests a plan by walking the decision tree one question at a time before any code is written |
 | **Skill** | `/improve-codebase-architecture` | On-demand slash command | Finds architectural deepening opportunities — detects shallow modules, proposes refactors, drives collaborative design |
 | **Skill** | `/frontend-design` | On-demand slash command | Generates distinctive, production-grade UI by committing to a bold aesthetic direction before coding |
@@ -98,10 +98,15 @@ set it. See [Staying current](#staying-current-while-you-leave-the-project-alone
 
 ## Recent Changes
 
-Current release: **v2.5.2**. Full history, including everything older: [CHANGELOG.md](CHANGELOG.md).
+Current release: **v2.8.0**. Full history, including everything older: [CHANGELOG.md](CHANGELOG.md).
+
+**2026-12-30**
+
+- **Done criteria, self-review and a feedback loop that hears real complaints** (v2.8.0). The feedback hook only matched words like "틀렸어"; replayed over 260 real messages from a long project it caught none of them. It now sorts complaints into direction, quality, amount and defect, and each becomes a check in the project's own `QA_CHECKLIST.md`. "Done" now requires evidence.
 
 **2026-10-19**
 
+- **One-run installer that also updates and adds Superpowers** (v2.6.0, v2.7.1), and **response identifiers no longer printed in replies** (v2.7.0). See [CHANGELOG.md](CHANGELOG.md).
 - **Installation guide filled in** (v2.5.2). New [Confirm it works](#confirm-it-works) checklist and [What doesn't come with the install](#what-doesnt-come-with-the-install) (login, personal settings, history, `gh auth login`, the optional deny rules, the local clone). The installer paragraph now matches what the scripts check, and the "verified on v2.1.116 and later" claim is replaced with what was actually run: v2.1.204.
 
 **2026-10-14**
@@ -136,9 +141,10 @@ ai-common-rules/
 │   └── scripts/
 │       ├── explain_block.cjs          ← Prints why a security hook blocked a call (the deny itself is a bare `exit 2`)
 │       ├── inject_harness.cjs         ← SessionStart hook body -- puts CLAUDE.md into the session context
-│       └── negative_feedback.py       ← UserPromptSubmit hook body -- detects negative feedback, never blocks
+│       └── negative_feedback.py       ← UserPromptSubmit hook body -- sorts complaints into four kinds, never blocks
 ├── scripts/
 │   ├── validate.py                    ← Structural checks, run by CI and locally
+│   ├── test_feedback_hook.py          ← Pins what the feedback hook catches and ignores
 │   └── bump_pattern_hits.py           ← Increments a PATTERNS.md entry's Hits count deterministically
 ├── .github/workflows/
 │   └── validate.yml                   ← Runs the checks on every push and PR
@@ -427,7 +433,9 @@ The optional identifiers (`[ANALYSIS]` `[CODE]` `[INFO]` `[QUESTION]` `[REF]`) a
 
 - **Token Compression (Caveman Lite)** — Drops articles, fillers, and pleasantries. Uses fragments, abbreviations, and causal arrows. Suspended inside `[CAUTION]`/`[CRITICAL]` blocks for clarity. Name and approach cited from [`JuliusBrussee/caveman`](https://github.com/JuliusBrussee/caveman) — see [below](#caveman--token-compression-cited-not-copied) for how the two differ.
 
-- **Anti-Pattern Tracking** — On negative feedback, Claude reads `PATTERNS.md` directly and proposes adding the violation. Items with Hits ≥ 3 are reviewed for promotion to the always-on tier in `CLAUDE.md`. Detection is a `hooks/hooks.json` `UserPromptSubmit` hook (regex, Korean and English) rather than something Claude has to remember to notice; the Hits count itself is incremented by `scripts/bump_pattern_hits.py`, not hand-edited. **Known limit:** installed as a plugin, `PATTERNS.md` and its Hits live in the plugin's versioned cache directory, which Claude Code replaces on update, so counts only persist in a checkout. Not redesigned yet.
+- **Done Criteria and Self-Review** — Work starts by naming what "done" means and how it will be checked. "Done" is only claimed with evidence (a capture, a measurement, a test result), and anything unchecked is listed as unchecked. Visible work is looked at before it is shown, up to three fix-and-look rounds, for clipping, floating, cut-off and overlapping parts.
+
+- **Feedback Loop** — A `UserPromptSubmit` hook sorts complaints into four kinds, because they need different responses: *direction* ("that's wrong": change the approach), *quality* ("별로", "looks off": right direction, raise the finish), *amount* ("좁아", "too small": change the number noticeably) and *defect* ("짤려", "overlapping": reproduce, fix, re-check). Each one becomes a check in `QA_CHECKLIST.md` at the root of the project it concerns, so it survives plugin updates and is read before the next result. The same item twice means switching method. The hook matches wording, so it misses some complaints and occasionally flags a neutral sentence; a false match only adds a reminder. Claude's own habits, as opposed to project results, still go to `PATTERNS.md`, with Hits incremented by `scripts/bump_pattern_hits.py`. **Known limit:** as an installed plugin, `PATTERNS.md` lives in the versioned cache that updates replace, so those Hits only persist in a checkout.
 
 - **Playwright MCP Rules** — Snapshot-first workflow, capability gating, and security guardrails for all `browser_*` tool usage. Full rules in `PLAYWRIGHT.md` (loaded on-demand for browser tasks).
 
@@ -437,7 +445,7 @@ The optional identifiers (`[ANALYSIS]` `[CODE]` `[INFO]` `[QUESTION]` `[REF]`) a
 
 The `## SECURITY` rules in `CLAUDE.md` are prompt instructions — Claude can violate them if it misjudges a situation. The rules below instead block before the tool call runs, via `hooks/hooks.json`'s `PreToolUse` hooks. A plugin cannot ship this through `settings.json` (Claude Code only reads the `agent`/`subagentStatusLine` keys from a plugin's own `settings.json`); `hooks/hooks.json` is the supported mechanism, auto-discovered by file convention with no `plugin.json` change needed.
 
-(`hooks/hooks.json` also carries a `UserPromptSubmit` hook unrelated to blocking — see Anti-Pattern Tracking above.)
+(`hooks/hooks.json` also carries a `UserPromptSubmit` hook unrelated to blocking — see Feedback Loop above.)
 
 | Blocked pattern | Backs which `CLAUDE.md` rule |
 |---|---|
@@ -697,7 +705,7 @@ The `TOKEN COMPRESSION (Caveman Lite)` rule in `CLAUDE.md` shares its name and c
 
 [`thedotmack/claude-mem`](https://github.com/thedotmack/claude-mem) has rebranded upstream to "Grok Mem" (package still published as `claude-mem`), broadening from Claude Code specifically to agents generally — the exclusion judgment below isn't about that name, and holds regardless of it.
 
-Claude Mem/Grok Mem adds persistent cross-session memory (SQLite + vector store, auto-summarized from tool activity). Skip it if you're already relying on Claude Code's built-in auto-memory system — running both means duplicate context injection and no single source of truth for project state. Excluding a memory layer only holds up if this repo's own substitute is solid: `PATTERNS.md`'s feedback loop is no longer prompt-only either (see [Anti-Pattern Tracking](#harness-claudemd)) — detection and Hits-counting are now hook-enforced, not something Claude has to remember to do on its own.
+Claude Mem/Grok Mem adds persistent cross-session memory (SQLite + vector store, auto-summarized from tool activity). Skip it if you're already relying on Claude Code's built-in auto-memory system — running both means duplicate context injection and no single source of truth for project state. Excluding a memory layer only holds up if this repo's own substitute is solid: `PATTERNS.md`'s feedback loop is no longer prompt-only either (see [Feedback Loop](#harness-claudemd)) — detection and Hits-counting are now hook-enforced, not something Claude has to remember to do on its own.
 
 ### REA — analysis engine, invoked not bundled
 
