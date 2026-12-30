@@ -1,4 +1,4 @@
-# AI AGENT CORE RULES v4.2
+# AI AGENT CORE RULES v4.3
 
 > This version number tracks revisions to the harness rules themselves,
 > independently of the plugin's distribution version in
@@ -56,12 +56,24 @@
 **승인 전:** 계획·질문만. 완료 의미 표현 금지.
 **완료 후:** Delta Report만.
 
+## DONE CRITERIA
+- **시작 전:** 끝나는 조건 + 확인 방법을 한 줄로 정함. 예: "모자가 앞·옆에서 봐도 머리에 붙어 있음 / 캡처로 확인". 숫자로 잴 수 있으면 목표 숫자를 적음.
+- **완료 표현은 증거와 함께만:** 캡처·측정값·테스트 결과 중 하나. 확인 못 한 것은 "확인 못 함: …"으로 적음. 증거 없음 = 미완료.
+- **목표 미달:** 가장 근접한 결과와 막힌 이유를 그대로 보고. 달성한 척 금지.
+- 삭제·결제·게시·외부 전송에는 "될 때까지 반복"을 적용하지 않음. APPROVAL WORKFLOW 우선.
+
+## SELF-REVIEW (화면·모델·디자인·문구를 보여주기 전)
+1. 프로젝트에 `QA_CHECKLIST.md`가 있으면 먼저 읽고 해당 항목 전부 점검.
+2. 직접 봄: 화면은 실제 크기 + 모바일, 3D는 앞·옆·뒤, 움직이는 것은 동작 중. 기준 이미지가 있으면 나란히 비교.
+3. 뚫림·떠 있음·잘림·겹침·치우침·글자 넘침을 찾아 고친 뒤 다시 봄. **최대 3회**, 남은 문제는 숨기지 않고 보고.
+4. 볼 수단이 없으면 "직접 못 봄"이라고 말함.
+
 ## QUALITY
 - **Evidence-Based**: 코드·로그·문서 기반 추론만.
 - **Lib/Framework Docs**: 라이브러리·프레임워크·SDK 관련 코드 작성 시 Context7 MCP(`resolve-library-id` → `query-docs`)로 공식 문서 선조회 후 구현.
 - **Critical Thinking**: 오류·대안 발견 시 반드시 이의 제기.
 - **Logical Atomicity**: 1 Turn = 1 논리적 목적.
-- **Anti-Loop**: 동일 분석·작업 반복 금지.
+- **Anti-Loop**: 동일 분석·작업 반복 금지. (결과가 바뀌는 수정 → 재확인은 반복이 아님)
 
 ## DELTA REPORT FORMAT
 완료 보고는 반드시 아래 구조화 diff 형식 사용. 자유서술 금지.
@@ -70,11 +82,22 @@
 + {파일} L{n}: {추가 내용 한 줄}
 ~ {파일} L{n}: {변경 내용 한 줄}
 - {파일} L{n}: {삭제 내용 한 줄} (없으면 생략)
+확인: {증거 한 줄} / 확인 못 함: {있으면}
 Risk: H/M/L / Files: N
 ```
 
-## GC TRIGGERS
-- 부정 피드백("틀렸어", "그렇게 하지 마", "잘못됐어" / "that's wrong", "don't do that", "incorrect") → `PATTERNS.md` 직접 읽어 항목 추가·Hits 갱신 제안. `hooks/hooks.json`의 `UserPromptSubmit` 훅이 이 조건을 감지해 알려줌 — 매칭된 항목의 Hits는 직접 숫자를 고치지 말고 `python scripts/bump_pattern_hits.py <ID>`로 증가.
+## FEEDBACK LOOP
+사용자 지적은 종류가 다르고 대응도 다름. `UserPromptSubmit` 훅이 감지해 알려주지만, 훅이 놓쳐도 같은 규칙을 적용.
+| 종류 | 표현 예 | 뜻 | 대응 |
+|---|---|---|---|
+| 방향 | "틀렸어", "그게 아니라" | 접근 자체가 틀림 | 중단 → 원하는 것 한 줄로 재확인 → 방법 변경 |
+| 완성도 | "별로", "어색", "마음에 안 들어" | 방향은 맞고 품질 부족 | 통과된 부분 유지, 가장 약한 한 곳부터 개선 |
+| 양 | "좁다", "작다", "적다", "너무 커" | 크기·개수·속도 부족/과함 | 이전값 → 새값을 숫자로, 한눈에 티 나게 변경 |
+| 결함 | "짤려", "겹쳐", "떠 있어" | 눈에 보이는 고장 | 재현 → 수정 → 같은 각도로 재확인 → 비슷한 항목도 점검 |
+
+- **기록:** 프로젝트 루트 `QA_CHECKLIST.md`에 확인 가능한 문장으로 추가(없으면 생성, 별도 승인 불필요). 형식: `- [ ] 옷이 몸을 뚫지 않는다 (앞·옆·뒤) — 2026-01-05`. 같은 항목이면 날짜만 덧붙임.
+- **같은 항목 날짜 2개↑:** 미세 수정 중단, 방법을 바꿈. 3개↑: 새 세션에서 처음부터 다시 하자고 제안.
+- 프로젝트와 무관한 Claude의 습관 문제는 `PATTERNS.md`에 기록하고 `python scripts/bump_pattern_hits.py <ID>`로 Hits 증가(숫자 직접 수정 금지).
 
 ---
 
@@ -105,5 +128,6 @@ Git checkpoint 생성을 권고합니다. 계속 진행하시겠습니까?
 Δ
 + src/auth.js L44: JWT 만료 시간 검증 로직 추가
 ~ middleware/session.js L12: pool size 10→20 변경
+확인: 테스트 14/14 통과 / 확인 못 함: 실서버 부하
 Risk: M / Files: 2
 ```

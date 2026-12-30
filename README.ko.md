@@ -21,7 +21,7 @@ claude plugin install ai-common-rules@ai-common-rules-marketplace
 
 | 컴포넌트 | 이름 | 유형 | 역할 |
 |---|---|---|---|
-| **하네스** | `CLAUDE.md` | 세션 시작 시 훅이 주입하는 규칙 | 모든 세션에서 Claude의 행동 제어 — 응답 식별자, 보안 가드레일, 승인 워크플로우, 토큰 압축, 안티패턴 누적 |
+| **하네스** | `CLAUDE.md` | 세션 시작 시 훅이 주입하는 규칙 | 모든 세션에서 Claude의 행동 제어 — 응답 식별자, 보안 가드레일, 승인 워크플로우, 토큰 압축, 피드백 루프 |
 | **스킬** | `/grill-me` | 온디맨드 슬래시 커맨드 | 코드 작성 전 플랜을 결정 트리 기반으로 한 질문씩 스트레스 테스트 |
 | **스킬** | `/improve-codebase-architecture` | 온디맨드 슬래시 커맨드 | 얕은 모듈 탐지 → 리팩터 기회 제안 → 협업 설계 |
 | **스킬** | `/frontend-design` | 온디맨드 슬래시 커맨드 | 코딩 전 명확한 미적 방향을 확정하고 개성 있는 프로덕션 UI 생성 |
@@ -100,10 +100,15 @@ Windows에서는 `install.bat`을 더블클릭해도 됩니다. macOS·Linux·Gi
 
 ## 최근 변경
 
-현재 릴리스: **v2.5.2**. 이전 이력을 포함한 전체: [CHANGELOG.md](CHANGELOG.md).
+현재 릴리스: **v2.8.0**. 이전 이력을 포함한 전체: [CHANGELOG.md](CHANGELOG.md).
+
+**2026-12-30**
+
+- **완료 조건, 자체 검수, 실제 말투를 알아듣는 피드백 루프** (v2.8.0). 피드백 훅은 "틀렸어" 같은 단어만 찾아서, 긴 프로젝트의 실제 메시지 260개에 돌려보니 하나도 못 잡았습니다. 이제 지적을 방향·완성도·양·결함으로 나누고, 각각 프로젝트의 `QA_CHECKLIST.md`에 점검 항목으로 쌓습니다. "완료"에는 증거가 필요합니다.
 
 **2026-10-19**
 
+- **한 번 실행으로 업데이트와 Superpowers까지 처리하는 설치 스크립트** (v2.6.0, v2.7.1), **응답에 식별자를 더 이상 출력하지 않음** (v2.7.0). [CHANGELOG.md](CHANGELOG.md) 참고.
 - **설치 안내 보강** (v2.5.2). 새 [동작 확인](#동작-확인) 체크리스트와 [설치로 딸려오지 않는 것](#설치로-딸려오지-않는-것)(로그인, 개인 설정, 기록, `gh auth login`, 선택 적용 deny 규칙, 로컬 클론). 설치 스크립트 문단은 실제로 확인하는 항목과 맞췄고, "v2.1.116 이상에서 검증됨"은 실제로 실행한 v2.1.204로 바꿨습니다.
 
 **2026-10-14**
@@ -138,9 +143,10 @@ ai-common-rules/
 │   └── scripts/
 │       ├── explain_block.cjs          ← 보안 훅이 호출을 막은 이유를 출력 (차단 자체는 순수 `exit 2`)
 │       ├── inject_harness.cjs         ← SessionStart 훅 본체 -- CLAUDE.md를 세션 컨텍스트에 넣음
-│       └── negative_feedback.py       ← UserPromptSubmit 훅 본체 -- 부정 피드백 감지, 절대 차단 안 함
+│       └── negative_feedback.py       ← UserPromptSubmit 훅 본체 -- 지적을 네 종류로 분류, 절대 차단 안 함
 ├── scripts/
 │   ├── validate.py                    ← 구조 검증. CI와 로컬 양쪽에서 실행
+│   ├── test_feedback_hook.py          ← 피드백 훅이 잡을 것과 무시할 것을 고정하는 테스트
 │   └── bump_pattern_hits.py           ← PATTERNS.md 항목의 Hits 카운트를 결정론적으로 증가
 ├── .github/workflows/
 │   └── validate.yml                   ← 모든 push·PR에서 검증 실행
@@ -425,7 +431,9 @@ GitHub 접근이 불가할 때만. 폴더를 zip으로 압축(`.claude-plugin/pl
 
 - **토큰 압축 (Caveman Lite)** — 관사·필러·인사 제거. 단편 문장·약어·인과 화살표 사용. `[CAUTION]`/`[CRITICAL]` 블록에서는 압축 해제. 이름·발상은 [`JuliusBrussee/caveman`](https://github.com/JuliusBrussee/caveman)에서 인용 — 차이점은 [아래](#caveman--토큰-압축-인용이지-복제가-아니다) 참조.
 
-- **안티패턴 누적** — 부정 피드백 수신 시 `PATTERNS.md`를 직접 읽어 항목 추가 제안. Hits ≥ 3 항목은 `CLAUDE.md` 항상 적용 티어 승급 검토. 감지는 Claude가 알아서 눈치채는 게 아니라 `hooks/hooks.json`의 `UserPromptSubmit` 훅(정규식, 한국어·영어)이 담당하고, Hits 숫자 자체는 직접 고치지 않고 `scripts/bump_pattern_hits.py`가 증가시킵니다. **알려진 한계:** 플러그인으로 설치하면 `PATTERNS.md`와 Hits가 버전별 캐시 폴더에 있고 업데이트 시 Claude Code가 그 폴더를 교체하므로, 카운트는 체크아웃에서만 유지됩니다. 아직 재설계하지 않았습니다.
+- **완료 조건과 자체 검수** — 작업을 시작할 때 "무엇이 끝인지"와 확인 방법을 정합니다. 증거(캡처·측정값·테스트 결과)가 있을 때만 완료라고 하고, 확인 못 한 것은 따로 적습니다. 눈에 보이는 결과물은 보여주기 전에 직접 보고 뚫림·떠 있음·잘림·겹침을 최대 3회까지 고칩니다.
+
+- **피드백 루프** — `UserPromptSubmit` 훅이 지적을 네 종류로 나눕니다. 대응이 서로 달라야 하기 때문입니다: *방향*("틀렸어" → 방법 변경), *완성도*("별로", "어색" → 방향은 유지하고 품질을 올림), *양*("좁아", "작아" → 숫자를 티 나게 변경), *결함*("짤려", "겹쳐" → 재현·수정·재확인). 각 지적은 해당 프로젝트 루트의 `QA_CHECKLIST.md`에 점검 항목으로 쌓여서, 플러그인을 업데이트해도 남고 다음 결과를 보여주기 전에 먼저 읽습니다. 같은 항목이 두 번 나오면 방법을 바꿉니다. 훅은 표현을 보고 찾기 때문에 일부는 놓치고 가끔 평범한 문장에도 반응합니다. 잘못 반응해도 알림 한 줄이 추가될 뿐입니다. 결과물이 아닌 Claude의 습관 문제는 계속 `PATTERNS.md`에 기록하고 Hits는 `scripts/bump_pattern_hits.py`가 올립니다. **알려진 한계:** 플러그인으로 설치하면 `PATTERNS.md`는 업데이트 때 교체되는 버전별 캐시에 있어서 그 Hits는 체크아웃에서만 유지됩니다.
 
 - **Playwright MCP 규칙** — Snapshot 우선 워크플로우, capability 게이팅, 보안 가드레일 적용. 전체 규칙은 `PLAYWRIGHT.md`에 기재 (브라우저 작업 시 온디맨드 로드).
 
@@ -435,7 +443,7 @@ GitHub 접근이 불가할 때만. 폴더를 zip으로 압축(`.claude-plugin/pl
 
 `CLAUDE.md`의 `## SECURITY` 규칙은 프롬프트 지시입니다 — Claude가 상황을 잘못 판단하면 어길 수 있습니다. 아래 규칙들은 대신 tool 호출이 실행되기 전에 `hooks/hooks.json`의 `PreToolUse` 훅으로 차단합니다. 플러그인은 `settings.json`으로 이걸 배포할 수 없습니다 (Claude Code는 플러그인 자체 `settings.json`에서 `agent`/`subagentStatusLine` 키만 읽습니다) — `hooks/hooks.json`이 공식 지원 방식이며, 파일 규칙으로 자동 인식돼 `plugin.json` 수정이 필요 없습니다.
 
-(`hooks/hooks.json`에는 차단과 무관한 `UserPromptSubmit` 훅도 있습니다 — 위 안티패턴 누적 항목 참고.)
+(`hooks/hooks.json`에는 차단과 무관한 `UserPromptSubmit` 훅도 있습니다 — 위 피드백 루프 항목 참고.)
 
 | 차단 패턴 | 대응하는 `CLAUDE.md` 규칙 |
 |---|---|
@@ -692,7 +700,7 @@ REA는 번들되지 않고 Claude Code에 아무것도 등록하지 않습니다
 
 [`thedotmack/claude-mem`](https://github.com/thedotmack/claude-mem)은 업스트림에서 "Grok Mem"으로 리브랜딩됐습니다 (패키지명은 여전히 `claude-mem`) — Claude Code 전용에서 에이전트 전반으로 범위를 넓힌 것이고, 아래 배제 판단은 이 이름과 무관하게 그대로 유지됩니다.
 
-Claude Mem/Grok Mem은 세션 간 지속 메모리(SQLite + 벡터 스토어, 툴 사용 기록 자동 요약)를 추가합니다. Claude Code의 내장 auto-memory 시스템을 이미 쓰고 있다면 건너뛰세요 — 둘 다 켜면 컨텍스트가 중복 주입되고 프로젝트 상태의 단일 진실 소스가 사라집니다. 메모리 레이어를 배제한 판단은 이 저장소 자체의 대체재가 단단할 때만 성립합니다 — `PATTERNS.md`의 피드백 루프도 이제 프롬프트에만 의존하지 않습니다 ([안티패턴 누적](#하네스-claudemd) 참고): 감지와 Hits 카운팅 모두 Claude가 알아서 기억해야 하는 일이 아니라 훅으로 강제됩니다.
+Claude Mem/Grok Mem은 세션 간 지속 메모리(SQLite + 벡터 스토어, 툴 사용 기록 자동 요약)를 추가합니다. Claude Code의 내장 auto-memory 시스템을 이미 쓰고 있다면 건너뛰세요 — 둘 다 켜면 컨텍스트가 중복 주입되고 프로젝트 상태의 단일 진실 소스가 사라집니다. 메모리 레이어를 배제한 판단은 이 저장소 자체의 대체재가 단단할 때만 성립합니다 — `PATTERNS.md`의 피드백 루프도 이제 프롬프트에만 의존하지 않습니다 ([피드백 루프](#하네스-claudemd) 참고): 감지와 Hits 카운팅 모두 Claude가 알아서 기억해야 하는 일이 아니라 훅으로 강제됩니다.
 
 ### REA — 분석 엔진, 번들이 아니라 호출
 

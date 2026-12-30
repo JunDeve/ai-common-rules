@@ -27,5 +27,14 @@ const header =
   `under the plugin root: ${root}\n` +
   "Read and run them from there, not from the project directory.\n\n";
 
+// Past complaints about this project, turned into checks. Named here so a new
+// session starts from them instead of waiting to be told the same thing again.
+const project = process.env.CLAUDE_PROJECT_DIR;
+const checklist = project && path.join(project, "QA_CHECKLIST.md");
+const reminder =
+  checklist && fs.existsSync(checklist)
+    ? `This project has a QA checklist: ${checklist}\nRead it before showing any result here.\n\n`
+    : "";
+
 // Raw bytes in, raw bytes out: no re-encoding of the Korean text.
-process.stdout.write(Buffer.concat([Buffer.from(header, "utf8"), rules]));
+process.stdout.write(Buffer.concat([Buffer.from(header + reminder, "utf8"), rules]));
